@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/splash_bg</item>
+        <item name="android:colorBackground">@color/splash_bg</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+    
+  #homeBanner{
+    position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:82;
+    display:none;align-items:center;gap:14px;padding:10px 18px;border-radius:999px;
+    background:rgba(12,18,34,.94);border:1px solid rgba(251,191,36,.6);
+    box-shadow:0 12px 30px rgba(0,0,0,.6);font-size:13px;font-weight:600;white-space:nowrap
+  }
+  #homeBanner.show{display:flex}
+  #homeBanner button{
+    padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700
+  }
+  .galGrid{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;
+    overflow-y:auto;padding:4px 2px;max-height:480px
+  }
+  .galItem{
+    height:150px;border-radius:16px;overflow:hidden;position:relative;
+    border:1px solid rgba(255,255,255,.2);background-size:cover;background-position:center;
+    display:flex;flex-direction:column;justify-content:flex-end;text-align:left;padding:10px
+  }
+  .galItem::after{
+    content:'';position:absolute;inset:0;
+    background:linear-gradient(0deg,rgba(0,0,0,.85) 0%,transparent 60%);z-index:0
+  }
+  .galItem span{position:relative;z-index:1;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #view{inset:24px 32px 20px!important}
+
+  /* === FIX FULLSCREEN 1280x720 === */
+  html, body, #stage, #tv {
+    width: 100vw !important;
+    height: 100vh !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    transform: none !important;
+    left: 0 !important;
+    top: 0 !important;
+  }
+  #view {
+    position: absolute !important;
+    inset: 24px 36px 22px 36px !important;
+    width: auto !important;
+    height: auto !important;
+  }
+  /* Fix posisi banner notifikasi Layar Utama agar rapi di tengah bawah */
+  #homeBanner {
+    position: fixed !important;
+    left: 50% !important;
+    bottom: 18px !important;
+    top: auto !important;
+    transform: translateX(-50%) !important;
+    z-index: 95 !important;
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: rgba(10, 15, 28, 0.95);
+    border: 1.5px solid #fbbf24;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7);
+  }
+  #homeBanner.show {
+    display: flex !important;
+  }
+</style>
+</resources>
