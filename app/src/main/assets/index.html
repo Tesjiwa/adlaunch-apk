@@ -1,0 +1,1733 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>AdLaunch</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;min-width:0;min-height:0}
+  html,body{
+    width:100%;height:100%;overflow:hidden;
+    background:#04050a;color:#fff;
+    font:14px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;
+    user-select:none;-webkit-font-smoothing:antialiased
+  }
+  button,input{
+    font:inherit;color:inherit;border:0;background:none;
+    outline:0;-webkit-tap-highlight-color:transparent
+  }
+  button{cursor:pointer}
+
+  #stage{
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    overflow:hidden;background:#04050a
+  }
+  #tv{
+    position:relative;width:1280px;height:720px;flex:0 0 auto;
+    overflow:hidden;transform-origin:center center;
+    background-size:cover;background-position:center
+  }
+  #amb{
+    position:absolute;inset:0;z-index:0;pointer-events:none;
+    background-size:cover;background-position:center;
+    transition:opacity .5s ease,background-image .5s ease
+  }
+  #scrim{position:absolute;inset:0;z-index:1;pointer-events:none}
+
+  /* 3 Layout Themes */
+  .d0{
+    background:#060812;
+    --panel:rgba(13,18,34,.68);--panel-hi:rgba(24,32,58,.88);--panel-solid:rgba(14,19,36,.95);
+    --line:rgba(255,255,255,.22);--accent:#fbbf24;--accent-ink:#171000
+  }
+  .d0 #amb{
+    opacity:.74;
+    -webkit-mask-image:linear-gradient(90deg,transparent 10%,#000 60%);
+    mask-image:linear-gradient(90deg,transparent 10%,#000 60%)
+  }
+  .d0 #scrim{
+    background:
+      linear-gradient(90deg,rgba(4,6,14,.92) 0%,rgba(4,6,14,.46) 46%,rgba(4,6,14,.16) 100%),
+      linear-gradient(0deg,rgba(4,6,14,.92) 0%,rgba(4,6,14,.10) 46%,rgba(4,6,14,.52) 100%)
+  }
+
+  .d1{
+    background:
+      radial-gradient(circle at 86% 12%,rgba(99,102,241,.36),transparent 46%),
+      radial-gradient(circle at 12% 92%,rgba(6,182,212,.34),transparent 48%),#050914;
+    --panel:rgba(12,19,38,.68);--panel-hi:rgba(22,34,64,.90);--panel-solid:rgba(11,17,36,.95);
+    --line:rgba(125,211,252,.22);--accent:#38bdf8;--accent-ink:#031521
+  }
+  .d1 #amb{opacity:.20;filter:blur(22px) saturate(1.3)}
+  .d1 #scrim{
+    background:
+      linear-gradient(rgba(56,189,248,.035) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(56,189,248,.035) 1px,transparent 1px);
+    background-size:38px 38px
+  }
+
+  .d2{
+    background:
+      radial-gradient(circle at 12% 18%,rgba(190,24,93,.38),transparent 46%),
+      radial-gradient(circle at 88% 82%,rgba(245,158,11,.28),transparent 48%),
+      linear-gradient(155deg,#120a18 0%,#221024 52%,#140b18 100%);
+    --panel:rgba(34,16,34,.68);--panel-hi:rgba(56,28,52,.90);--panel-solid:rgba(34,17,34,.95);
+    --line:rgba(253,230,138,.22);--accent:#fde68a;--accent-ink:#241400
+  }
+  .d2 #amb{opacity:.26;filter:blur(28px) saturate(1.25)}
+  .d2 #scrim{
+    background:linear-gradient(125deg,rgba(14,7,18,.78) 0%,rgba(14,7,18,.26) 55%,rgba(14,7,18,.52) 100%)
+  }
+
+  #view{
+    position:absolute;inset:30px 40px 26px;z-index:2;display:grid;
+    transition:opacity .52s ease,transform .56s cubic-bezier(.2,.8,.2,1)
+  }
+  #tv.splash-open #view{opacity:0;transform:scale(.97)}
+
+  /* ===== LOADING SPLASH ===== */
+  #splash{
+    position:absolute;inset:0;z-index:90;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 42%,rgba(30,41,82,.75) 0%,rgba(6,9,18,.98) 60%,#03050a 100%);
+    opacity:1;visibility:visible;pointer-events:auto;
+    transition:opacity .48s ease,transform .54s cubic-bezier(.2,.8,.2,1),visibility .48s ease;
+    cursor:pointer
+  }
+  #splash.done{opacity:0;visibility:hidden;pointer-events:none;transform:scale(1.04)}
+  .spOrb{
+    position:absolute;width:540px;height:540px;border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle,rgba(56,189,248,.22) 0%,rgba(129,140,248,.14) 36%,rgba(251,191,36,.08) 58%,transparent 74%);
+    animation:spPulse 2.4s ease-in-out infinite alternate
+  }
+  .spGrid{
+    position:absolute;inset:0;pointer-events:none;opacity:.22;
+    background:
+      linear-gradient(rgba(148,163,184,.08) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(148,163,184,.08) 1px,transparent 1px);
+    background-size:48px 48px;
+    -webkit-mask-image:radial-gradient(circle at 50% 48%,#000 0%,transparent 65%);
+    mask-image:radial-gradient(circle at 50% 48%,#000 0%,transparent 65%)
+  }
+  .spInner{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;text-align:center}
+  .spLogoWrap{
+    position:relative;width:136px;height:136px;margin-bottom:22px;
+    display:flex;align-items:center;justify-content:center;
+    animation:spPop .65s cubic-bezier(.16,1.25,.32,1) both
+  }
+  .spLogoWrap svg{width:136px;height:136px;display:block;flex:0 0 auto}
+  .spRing{stroke-dasharray:327;stroke-dashoffset:327;animation:spDraw 1.15s cubic-bezier(.4,0,.2,1) .08s forwards}
+  .spFrame{transform-origin:64px 64px;animation:spFrameIn .55s cubic-bezier(.16,1,.3,1) .15s both}
+  .spPlay{transform-origin:64px 64px;opacity:0;animation:spPlayIn .5s cubic-bezier(.16,1.35,.32,1) .42s forwards}
+  .spDot{opacity:0;animation:spFade .4s ease .75s forwards,spBlink 1.3s ease-in-out 1s infinite alternate}
+  .spWord{
+    font-size:62px;font-weight:800;line-height:1.05;color:#fff;
+    letter-spacing:10px;opacity:0;transform:translateY(12px);
+    animation:spWordIn .75s cubic-bezier(.16,1,.3,1) .45s forwards;
+    text-shadow:0 8px 34px rgba(0,0,0,.65)
+  }
+  .spWord .hl{color:#fbbf24}
+  @supports ((-webkit-background-clip:text) or (background-clip:text)){
+    .spWord .hl{
+      background:linear-gradient(120deg,#fde68a 0%,#fbbf24 55%,#fb923c 100%);
+      -webkit-background-clip:text;background-clip:text;color:transparent
+    }
+  }
+  .spTag{
+    margin-top:10px;font-size:13px;font-weight:700;letter-spacing:4px;
+    text-transform:uppercase;color:rgba(186,230,253,.8);
+    opacity:0;transform:translateY(8px);animation:spRise .55s ease .72s forwards
+  }
+  .spBarWrap{
+    margin-top:40px;width:320px;height:4px;border-radius:999px;
+    background:rgba(255,255,255,.12);overflow:hidden;
+    opacity:0;animation:spFade .35s ease .65s forwards
+  }
+  .spBarFill{
+    width:100%;height:100%;border-radius:999px;
+    background:linear-gradient(90deg,#38bdf8 0%,#818cf8 52%,#fbbf24 100%);
+    transform-origin:left center;transform:scaleX(0);
+    animation:spLoad 2.35s cubic-bezier(.28,.08,.22,1) .2s forwards
+  }
+  .spStatus{
+    margin-top:14px;font-size:12.5px;font-weight:600;letter-spacing:.4px;
+    color:rgba(255,255,255,.68);white-space:nowrap;min-height:18px;
+    opacity:0;animation:spFade .35s ease .65s forwards
+  }
+  .spSkip{
+    position:absolute;bottom:28px;right:38px;z-index:3;
+    padding:7px 14px;border-radius:999px;font-size:11.5px;font-weight:600;
+    color:rgba(255,255,255,.58);border:1px solid rgba(255,255,255,.16);
+    background:rgba(255,255,255,.05);white-space:nowrap
+  }
+  @keyframes spDraw{to{stroke-dashoffset:0}}
+  @keyframes spPop{from{opacity:0;transform:scale(.76)}to{opacity:1;transform:scale(1)}}
+  @keyframes spFrameIn{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+  @keyframes spPlayIn{from{opacity:0;transform:scale(.55) translateX(-4px)}to{opacity:1;transform:scale(1) translateX(0)}}
+  @keyframes spWordIn{from{opacity:0;letter-spacing:14px;transform:translateY(14px)}to{opacity:1;letter-spacing:1.5px;transform:translateY(0)}}
+  @keyframes spRise{to{opacity:1;transform:translateY(0)}}
+  @keyframes spFade{to{opacity:1}}
+  @keyframes spLoad{0%{transform:scaleX(0)}36%{transform:scaleX(.42)}72%{transform:scaleX(.76)}100%{transform:scaleX(1)}}
+  @keyframes spPulse{from{transform:scale(.94);opacity:.72}to{transform:scale(1.08);opacity:1}}
+  @keyframes spBlink{from{opacity:.55}to{opacity:1}}
+
+  /* Shared Components */
+  .glass{
+    background:var(--panel);border:1px solid var(--line);border-radius:22px;
+    backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 12px 30px rgba(0,0,0,.32)
+  }
+  .noblur .glass{background:var(--panel-solid);backdrop-filter:none;-webkit-backdrop-filter:none}
+
+  .f{
+    position:relative;
+    transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s,background-color .16s,border-color .16s
+  }
+  .f:focus,.f:focus-visible{
+    z-index:8;
+    box-shadow:0 0 0 3px var(--accent),0 12px 26px rgba(0,0,0,.48)
+  }
+  .still *{transition:none!important;animation:none!important}
+
+  svg.ico{
+    display:block;flex:0 0 auto;
+    fill:none;stroke:currentColor;stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round
+  }
+  svg.ico.solid{fill:currentColor;stroke:none}
+  .clock{font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+
+  .btnPrimary{
+    flex:0 0 auto;height:46px;padding:0 26px;border-radius:999px;
+    display:inline-flex;align-items:center;justify-content:center;gap:9px;
+    background:#fff;color:#0b0e18;font-size:15px;font-weight:700;
+    white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.36)
+  }
+  .btnGhost{
+    flex:0 0 auto;height:46px;padding:0 24px;border-radius:999px;
+    display:inline-flex;align-items:center;justify-content:center;gap:9px;
+    background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);
+    color:#fff;font-size:15px;font-weight:600;white-space:nowrap
+  }
+  .btnPrimary span,.btnGhost span{line-height:1;white-space:nowrap}
+
+  .badge{
+    display:inline-flex;align-items:center;gap:5px;width:max-content;
+    padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800;
+    background:var(--accent);color:var(--accent-ink);white-space:nowrap
+  }
+  .tagGlass{
+    display:inline-flex;align-items:center;gap:5px;width:max-content;
+    padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:600;
+    background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);
+    color:#fff;white-space:nowrap
+  }
+  .ratingTag{
+    display:inline-flex;align-items:center;gap:4px;
+    padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;
+    background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.22);color:#fde047
+  }
+  .dotOk{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;flex:0 0 auto}
+  .dotOff{width:7px;height:7px;border-radius:50%;background:#94a3b8;flex:0 0 auto}
+
+  .tool{
+    width:44px;height:44px;border-radius:50%;flex:0 0 auto;
+    display:inline-flex;align-items:center;justify-content:center;padding:0
+  }
+  .icBox{
+    width:48px;height:48px;border-radius:14px;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;color:#fff;overflow:hidden;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 14px rgba(0,0,0,.38)
+  }
+  .icBox img{width:100%;height:100%;object-fit:cover;display:block}
+
+  /* ===== LAYOUT 1: CINEMA ===== */
+  .cTop{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .cPills{display:inline-flex;align-items:center;gap:4px;padding:5px;height:50px;border-radius:999px}
+  .cPills button{
+    height:38px;padding:0 18px;border-radius:999px;font-size:14px;font-weight:600;
+    color:rgba(255,255,255,.80);white-space:nowrap
+  }
+  .cPills button[aria-selected="true"]{background:#fff;color:#0a0e19;box-shadow:0 4px 12px rgba(0,0,0,.28)}
+  .cRight{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+  .cClock{text-align:right;margin-right:6px;line-height:1.12}
+  .cClock .clock{font-size:30px;font-weight:700}
+  .cClock .date{font-size:11px;color:rgba(255,255,255,.76)}
+
+  .cHero{display:flex;flex-direction:column;justify-content:flex-end;gap:10px;max-width:740px;padding-bottom:6px}
+  .metaRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .cTitle{
+    font-size:52px;line-height:1.06;font-weight:800;letter-spacing:-1.4px;
+    text-shadow:0 4px 20px rgba(0,0,0,.62);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden
+  }
+  .cDesc{font-size:14.5px;color:rgba(255,255,255,.86);max-width:650px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cActions{display:flex;align-items:center;gap:12px;margin-top:4px;flex-wrap:nowrap}
+
+  .cDeck{display:flex;gap:14px;height:164px}
+  .cCard{
+    flex:1;height:100%;border-radius:18px;overflow:hidden;
+    border:1px solid rgba(255,255,255,.26);
+    display:flex;flex-direction:column;justify-content:space-between;text-align:left;
+    padding:10px 13px 14px;background-size:cover;background-position:center;
+    transition:flex .35s cubic-bezier(.2,.8,.2,1),transform .18s,box-shadow .18s
+  }
+  .cCard.sel,.cCard:focus{flex:1.78}
+  .cCard,.oSpot,.gPoster,.fThumb,.idxThumb,.infoPoster,#amb{background-repeat:no-repeat!important;background-size:cover!important}
+  .cCard::after{
+    content:'';position:absolute;inset:0;pointer-events:none;z-index:0;
+    background:linear-gradient(0deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.38) 46%,rgba(0,0,0,.18) 100%)
+  }
+  .cCard > *{position:relative;z-index:1}
+  .cardTop{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .cardBot{display:flex;flex-direction:column;gap:2px}
+  .cardT{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cardS{font-size:11.5px;color:rgba(255,255,255,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .progTrack{position:absolute;left:13px;right:13px;bottom:6px;height:3px;border-radius:999px;background:rgba(255,255,255,.24);overflow:hidden;opacity:0;z-index:2}
+  .cCard.sel .progTrack{opacity:1}
+  .cCard.sel .progTrack i{display:block;height:100%;background:var(--accent);transform-origin:left;animation:progBar 6s linear both}
+  @keyframes progBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+  .cDock{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;padding:9px 14px;border-radius:26px;height:108px;align-items:stretch}
+  .cApp{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:6px 4px;border-radius:18px;overflow:hidden}
+  .cApp:focus{background:rgba(255,255,255,.16);transform:translateY(-2px)}
+  .appLabel{max-width:100%;font-size:12.5px;font-weight:600;line-height:1.15;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* ===== LAYOUT 2: CONSOLE ===== */
+  .oRail{grid-row:1/3;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:18px 0;border-radius:24px}
+  .brandMark{
+    width:44px;height:44px;border-radius:14px;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:18px;color:#031521;
+    background:linear-gradient(135deg,#38bdf8,#818cf8);
+    box-shadow:0 6px 18px rgba(56,189,248,.4)
+  }
+  .railMid{display:flex;flex-direction:column;gap:11px}
+  .railFoot{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10px;font-weight:700;color:rgba(255,255,255,.72)}
+
+  .oTop{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) 298px;gap:14px}
+  .oSpot{
+    border-radius:22px;overflow:hidden;padding:20px 22px;
+    border:1px solid var(--line);text-align:left;
+    display:flex;flex-direction:column;justify-content:flex-end;gap:6px;
+    background-size:cover;background-position:center
+  }
+  .oSpot::after{
+    content:'';position:absolute;inset:0;pointer-events:none;z-index:0;
+    background:linear-gradient(0deg,rgba(4,7,18,.94) 0%,rgba(4,7,18,.42) 55%,rgba(4,7,18,.16) 100%)
+  }
+  .oSpot > *{position:relative;z-index:1}
+  .oSpotTitle{font-size:26px;font-weight:800;line-height:1.12;letter-spacing:-.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .oSpotMeta{font-size:12.5px;color:rgba(255,255,255,.82);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .oClockCard{padding:20px 22px;display:flex;flex-direction:column;justify-content:space-between}
+  .oClockCard .clock{font-size:50px;font-weight:800;line-height:1}
+  .oClockCard .date{font-size:13px;color:rgba(255,255,255,.78);margin-top:4px}
+  .oStatusRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+  .oQuick{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px}
+  .qTile{border-radius:18px;padding:12px 13px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;background:var(--panel);border:1px solid var(--line)}
+  .qTile:focus{background:var(--panel-hi);transform:translateY(-2px)}
+  .qIcon{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(56,189,248,.18);color:#7dd3fc}
+  .qTile b{font-size:13px;font-weight:700;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qTile small{font-size:10.5px;color:rgba(255,255,255,.64);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .oBottom{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px}
+  .secCol{display:flex;flex-direction:column;gap:10px}
+  .secHead{display:flex;align-items:center;justify-content:space-between;height:24px;padding:0 4px;font-size:12px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:rgba(255,255,255,.74)}
+  .catBtn{padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:700;background:rgba(56,189,248,.18);border:1px solid rgba(56,189,248,.34);color:#bae6fd}
+  .oApps{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px}
+  .oApp{border-radius:20px;padding:14px 10px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+  .oApp:focus{background:var(--panel-hi);transform:translateY(-2px)}
+  .oApp .icBox{width:56px;height:56px;border-radius:16px}
+  .oAppCat{font-size:11px;color:rgba(255,255,255,.6)}
+
+  .oFeed{flex:1;display:flex;flex-direction:column;gap:12px}
+  .fRow{flex:1;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:18px;text-align:left;overflow:hidden}
+  .fRow.sel,.fRow:focus{background:var(--panel-hi);border-color:rgba(56,189,248,.6)}
+  .fThumb{width:142px;height:100%;border-radius:12px;flex:0 0 auto;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.2)}
+  .fMetaBox{flex:1;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+  .fSrc{font-size:11px;font-weight:700;color:#7dd3fc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fTitle{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fSub{font-size:11.5px;color:rgba(255,255,255,.65);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* ===== LAYOUT 3: GALLERY ===== */
+  .gRibbon{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;padding:8px 10px;border-radius:999px;height:62px;align-items:center}
+  .ribApp{height:44px;padding:0 10px;border-radius:999px;display:flex;align-items:center;gap:8px;overflow:hidden;background:rgba(255,255,255,.06)}
+  .ribApp:focus{background:rgba(253,230,138,.22)}
+  .ribApp .icBox{width:28px;height:28px;border-radius:9px;box-shadow:none}
+  .ribApp .nm{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .gSplit{display:grid;grid-template-columns:420px minmax(0,1fr);gap:24px}
+  .gLeft{display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+  .gMast{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:rgba(253,230,138,.88)}
+  .gClock .clock{font-size:78px;font-weight:200;line-height:.96;letter-spacing:-3px}
+  .gClock .date{font-size:14.5px;color:rgba(255,255,255,.8);margin-top:6px}
+
+  .idxList{display:flex;flex-direction:column;gap:8px}
+  .idxItem{height:64px;display:flex;align-items:center;gap:13px;padding:0 14px;border-radius:16px;text-align:left;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.045)}
+  .idxItem.sel{background:rgba(253,230,138,.14);border-color:rgba(253,230,138,.52)}
+  .idxItem:focus{background:rgba(253,230,138,.20)}
+  .idxNum{font-size:13px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;width:24px;flex:0 0 auto}
+  .idxThumb{width:68px;height:42px;border-radius:9px;flex:0 0 auto;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.2)}
+  .idxText{flex:1;overflow:hidden}
+  .idxText b{display:block;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .idxText small{display:block;font-size:11px;color:rgba(255,255,255,.68);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .gUtils{display:flex;align-items:center;gap:8px}
+  .uBtn{flex:1;height:42px;padding:0 8px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:11.5px;font-weight:700;white-space:nowrap;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18)}
+
+  .gPoster{
+    border-radius:28px;overflow:hidden;position:relative;
+    border:1px solid rgba(253,230,138,.30);padding:30px 34px;
+    display:flex;flex-direction:column;justify-content:space-between;
+    background-size:cover;background-position:center;
+    box-shadow:0 24px 58px rgba(0,0,0,.58)
+  }
+  .gPoster::after{
+    content:'';position:absolute;inset:0;pointer-events:none;z-index:0;
+    background:linear-gradient(0deg,rgba(12,6,18,.95) 0%,rgba(12,6,18,.38) 52%,rgba(12,6,18,.22) 100%)
+  }
+  .gPoster > *{position:relative;z-index:1}
+  .gPosterTop{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .gPosterBot{display:flex;flex-direction:column;gap:11px;max-width:640px}
+  .gPosterTitle{font-size:48px;font-weight:800;line-height:1.05;letter-spacing:-1.2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .gPosterDesc{font-size:14.5px;color:rgba(255,255,255,.86);line-height:1.45}
+
+  /* ===== PENGATURAN ===== */
+  .setWrap{display:grid;grid-template-columns:270px minmax(0,1fr);gap:18px;height:100%}
+  .setNav{display:flex;flex-direction:column;gap:10px;padding:20px}
+  .setNav h2{font-size:20px;padding:0 6px 6px}
+  .setBtn{
+    height:48px;padding:0 16px;border-radius:14px;width:100%;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);
+    text-align:left;font-weight:600;font-size:13.5px;white-space:nowrap
+  }
+  .setBtn.active{background:rgba(255,255,255,.16);border-color:var(--accent)}
+  .setPanel{padding:22px 26px;display:flex;flex-direction:column;gap:13px;overflow-y:auto}
+  .setPanel h2{font-size:22px}
+  .setSub{font-size:13px;color:rgba(255,255,255,.74)}
+  .smoonGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .sCard{padding:12px 14px;border-radius:14px;text-align:left;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);display:flex;flex-direction:column;gap:3px}
+  .sTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .sCard b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sCard small{font-size:11px;color:rgba(255,255,255,.64);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stPill{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;flex:0 0 auto}
+  .stPill.ok{background:rgba(16,185,129,.22);color:#6ee7b7}
+  .stPill.fb{background:rgba(245,158,11,.22);color:#fcd34d}
+
+  .layoutGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .lCard{
+    padding:16px;border-radius:18px;text-align:left;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);
+    display:flex;flex-direction:column;gap:10px
+  }
+  .lCard.active{border-color:var(--accent);background:rgba(255,255,255,.13)}
+  .lWire{height:92px;border-radius:12px;background:rgba(0,0,0,.4);padding:8px;display:grid;gap:5px;border:1px solid rgba(255,255,255,.1)}
+  .wBlock{border-radius:5px;background:rgba(255,255,255,.22)}
+  .wAcc{border-radius:5px;background:var(--accent);opacity:.85}
+  .lCard b{font-size:15px}
+  .lCard small{font-size:12px;color:rgba(255,255,255,.72)}
+
+  .fieldRow{display:flex;gap:10px;align-items:center}
+  .txtIn{
+    flex:1;height:44px;padding:0 14px;border-radius:12px;
+    background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.22);
+    color:#fff;font-size:13.5px
+  }
+  .txtIn:focus{border-color:var(--accent)}
+
+  /* ===== ALL APPS & INFO MODALS ===== */
+  .modalBg{
+    position:absolute;inset:0;z-index:70;padding:38px 46px;
+    display:none;align-items:center;justify-content:center;
+    background:rgba(4,6,14,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)
+  }
+  .modalBg.open{display:flex}
+  .modalBox{
+    width:100%;max-height:100%;padding:24px 28px;border-radius:26px;
+    display:flex;flex-direction:column;gap:16px;
+    background:rgba(12,17,32,.96);border:1px solid rgba(255,255,255,.22);
+    box-shadow:0 28px 80px rgba(0,0,0,.72)
+  }
+  .modalHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .modalHead h2{font-size:24px;font-weight:800}
+  .appsAllGrid{
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;
+    overflow-y:auto;padding:4px 2px;max-height:480px
+  }
+  .allAppTile{
+    padding:14px 10px;border-radius:18px;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
+    display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center
+  }
+  .allAppTile:focus{background:rgba(255,255,255,.16);transform:translateY(-2px)}
+  .allAppTile .icBox{width:54px;height:54px;border-radius:15px}
+  .allAppTile span{font-size:12.5px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .infoLayout{display:grid;grid-template-columns:360px minmax(0,1fr);gap:24px;align-items:center}
+  .infoPoster{height:220px;border-radius:18px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.22)}
+  .infoBody{display:flex;flex-direction:column;gap:12px}
+  .infoBody h3{font-size:30px;font-weight:800;line-height:1.1}
+  .infoBody p{font-size:14.5px;line-height:1.5;color:rgba(255,255,255,.86)}
+
+  #toast{
+    position:absolute;bottom:22px;left:50%;transform:translate(-50%,16px);z-index:85;
+    padding:10px 22px;border-radius:999px;font-size:13px;font-weight:600;
+    background:rgba(9,12,22,.96);border:1px solid rgba(255,255,255,.24);
+    opacity:0;visibility:hidden;pointer-events:none;
+    transition:opacity .18s,transform .18s,visibility .18s;white-space:nowrap
+  }
+  #toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+  /* Penanda fokus D-pad yang jelas di proyektor */
+  #tv .f:focus{outline:5px solid #ffd21f!important;outline-offset:1px;box-shadow:0 0 22px 6px rgba(255,210,31,.75)!important;z-index:20}
+  #tv .cApp:focus,#tv .allAppTile:focus{background:rgba(255,210,31,.28)}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="tv" class="d0">
+    <div id="amb"></div>
+    <div id="scrim"></div>
+    <div id="view"></div>
+
+    <div id="appsModal" class="modalBg" aria-hidden="true">
+      <div class="modalBox">
+        <div class="modalHead">
+          <h2>Semua Aplikasi</h2>
+          <button class="btnGhost f" id="closeAppsBtn"><span>Tutup</span></button>
+        </div>
+        <div class="appsAllGrid" id="appsAllGrid"></div>
+      </div>
+    </div>
+
+    <div id="infoModal" class="modalBg" aria-hidden="true">
+      <div class="modalBox" style="max-width:860px">
+        <div class="modalHead">
+          <h2>Detail Tayangan</h2>
+          <button class="btnGhost f" id="closeInfoBtn"><span>Tutup</span></button>
+        </div>
+        <div class="infoLayout">
+          <div class="infoPoster" id="infoPoster"></div>
+          <div class="infoBody">
+            <div class="metaRow" id="infoBadges"></div>
+            <h3 id="infoTitle"></h3>
+            <p id="infoDesc"></p>
+            <div class="cActions">
+              <button class="btnPrimary f" id="infoSearchBtn"><span>Cari di YouTube</span></button>
+              <button class="btnGhost f" id="infoClose2Btn"><span>Kembali</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    
+    <div id="homeBanner" style="position:fixed;left:50%;bottom:14px;top:auto;right:auto;transform:translateX(-50%);z-index:99;background:rgba(10,15,28,0.96);border:2px solid #fbbf24;border-radius:999px;padding:8px 16px;gap:10px;align-items:center;box-shadow:0 10px 28px rgba(0,0,0,0.8)">
+      <span>Jadikan AdLaunch sebagai Layar Utama Default?</span>
+      <button class="btnPrimary f" id="hbSetBtn" style="height:32px;background:#fbbf24;color:#111">Atur Sekarang</button>
+      <button class="btnGhost f" id="hbHideBtn" style="height:32px">Nanti</button>
+    </div>
+
+    <div id="galModal" class="modalBg" aria-hidden="true">
+      <div class="modalBox">
+        <div class="modalHead">
+          <h2>Galeri AdLaunch</h2>
+          <button class="btnGhost f" id="closeGalBtn"><span>Tutup</span></button>
+        </div>
+        <div class="galGrid" id="galGrid"></div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+    <div id="splash" class="done" aria-hidden="true"></div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const TV = $('#tv'), AMB = $('#amb'), VIEW = $('#view'), TOAST = $('#toast'), SPLASH = $('#splash');
+const HAS_BRIDGE = typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null;
+
+const ICONS = {
+  playFill: 'M7 4.5l13 7.5-13 7.5z',
+  info:     'M12 16v-4M12 8h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+  layout:   'M3 4h8v7H3zM13 4h8v10h-8zM3 13h8v7H3zM13 16h8v4h-8z',
+  search:   'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4.2-4.2',
+  hdmi:     'M4 7h16v6l-3 4H7l-3-4V7zM8 7V5M16 7V5',
+  wifi:     'M2 9a15 15 0 0120 0M5.5 13a10 10 0 0113 0M9 16.5a5 5 0 016 0M12 20h.01',
+  bt:       'M7 7l10 10-5 4V3l5 4L7 17',
+  ram:      'M4 8h16v8H4zM8 8V5M12 8V5M16 8V5M8 16v3M12 16v3M16 16v3',
+  folder:   'M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V6z',
+  settings: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.6 1.6 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.6 1.6 0 00-1.8-.3 1.6 1.6 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.6 1.6 0 00-1-1.5 1.6 1.6 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.6 1.6 0 00.3-1.8 1.6 1.6 0 00-1.5-1H3a2 2 0 110-4h.1a1.6 1.6 0 001.5-1 1.6 1.6 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.6 1.6 0 001.8.3H9a1.6 1.6 0 001-1.5V3a2 2 0 114 0v.1a1.6 1.6 0 001 1.5 1.6 1.6 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.6 1.6 0 00-.3 1.8V9c0 .7.4 1.3 1 1.5h.6a2 2 0 110 4h-.1a1.6 1.6 0 00-1.5 1z',
+  youtube:  'M4 7.5a2.5 2.5 0 012.5-2.5h11A2.5 2.5 0 0120 7.5v9a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5v-9zM10 9.5l5 2.5-5 2.5v-5z',
+  tv:       'M3 7h18v11H3zM8 3l4 4 4-4M9 21h6',
+  ball:     'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c4 4 4 14 0 18M12 3c-4 4-4 14 0 18',
+  bag:      'M5 8h14l-1.2 12H6.2zM9 8V6a3 3 0 016 0v2',
+  web:      'M12 3a9 9 0 100 18 9 9 0 000-18zM3 9h18M3 15h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18',
+  cast:     'M2 16.5A4.5 4.5 0 015.5 20M2 12.2A9 9 0 019.8 20M2 8V6a2 2 0 012-2h16a2 2 0 012 2v12a2 2 0 01-2 2h-6M2 20h.01',
+  film:     'M4 5h16v14H4zM8 5v14M16 5v14M4 12h16',
+  grid:     'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'
+};
+
+const svg = (name, size=20, solid=false) =>
+  `<svg class="ico${solid?' solid':''}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+
+const DOCK_APPS = [
+  { name:'YouTube',    cat:'Video', icon:'youtube', grad:'linear-gradient(135deg,#f43f5e,#be123c)', match:['youtube'] },
+  { name:'ion tv',     cat:'TV',    icon:'tv',      grad:'linear-gradient(135deg,#14b8a6,#0f766e)', match:['iontv','ion tv','ion.tv','ion_tv'] },
+  { name:'RBTV+',      cat:'Sport', icon:'ball',    grad:'linear-gradient(135deg,#f59e0b,#b45309)', match:['rbtv'] },
+  { name:'Play Store', cat:'Store', icon:'bag',     grad:'linear-gradient(135deg,#10b981,#047857)', match:['com.android.vending','play store'] },
+  { name:'Chrome',     cat:'Web',   icon:'web',     grad:'linear-gradient(135deg,#38bdf8,#2563eb)', match:['com.android.chrome','chrome'] },
+  { name:'Miracast',   cat:'Cast',  icon:'cast',    grad:'linear-gradient(135deg,#6366f1,#3730a3)', match:['miracast','wifidisplay','wfd','screencast','screen cast'] },
+  { name:'MovieBox',   cat:'Film',  icon:'film',    grad:'linear-gradient(135deg,#a855f7,#6d28d9)', match:['moviebox','movie box'] },
+  { name:'Semua',      cat:'Apps',  icon:'grid',    grad:'linear-gradient(135deg,#475569,#1e293b)', isAll:true }
+];
+
+const DEFAULT_FEEDS = {
+  'Trending': [
+    { title:'Orbit Terakhir',           src:'Pilihan',  rating:'8.9', year:'2026', desc:'Ekspedisi pulang dari stasiun luar angkasa terpencil ketika sinyal bumi tiba-tiba padam.', style:'cosmic',  h:236 },
+    { title:'Garam Muda - Eps 11',      src:'Drama',    rating:'8.6', year:'2026', desc:'Persahabatan dan ambisi di kota pesisir berubah saat rahasia lama kembali terbuka.',       style:'sunset',  h:28  },
+    { title:'Neon District 9',          src:'Aksi',     rating:'8.4', year:'2025', desc:'Detektif malam menelusuri sindikat memori digital di balik gedung pencakar langit.',        style:'neon',    h:318 },
+    { title:'Final Champions Night',    src:'Olahraga', rating:'9.1', year:'Live', desc:'Sorotan pertandingan besar, analisis cepat, dan cuplikan gol terbaik pekan ini.',          style:'stadium', h:196 },
+    { title:'Lembah Kabut',             src:'Jelajah',  rating:'8.2', year:'2026', desc:'Dokumenter sinematik menyusuri pegunungan vulkanik saat fajar dalam kualitas HD.',         style:'action',  h:158 }
+  ],
+  'Film': [
+    { title:'Sinyal Hilang',            src:'Thriller', rating:'8.5', year:'2026', desc:'Seorang operator radio menangkap pesan misterius yang mengarah ke kota mati di utara.',    style:'neon',    h:265 },
+    { title:'Batas Langit',             src:'Sci-Fi',   rating:'8.8', year:'2026', desc:'Pilot penguji muda mempertaruhkan segalanya dalam misi lintas atmosfer pertama.',           style:'cosmic',  h:204 },
+    { title:'Dapur Nenek',              src:'Keluarga', rating:'8.7', year:'2025', desc:'Kisah hangat keluarga yang kembali berkumpul menyelamatkan kedai legendaris.',             style:'sunset',  h:34  },
+    { title:'Pelarian Tengah Malam',    src:'Aksi',     rating:'8.1', year:'2025', desc:'Kurir kota terjebak kejar-kejaran semalaman karena paket tanpa nama pengirim.',            style:'action',  h:12  },
+    { title:'Komet Merah',              src:'Sci-Fi',   rating:'8.3', year:'2026', desc:'Dua astronom amatir berlomba memetakan lintasan komet sebelum langit kota tertutup.',     style:'cosmic',  h:342 }
+  ],
+  'Drama': [
+    { title:'Bloody Flower - Eps 1',    src:'Misteri',  rating:'8.8', year:'2026', desc:'Misteri kematian beruntun di kota pelabuhan membuka kisah dua bersaudara yang terpisah.',  style:'neon',    h:290 },
+    { title:'Go Back Couple',           src:'Romansa',  rating:'8.6', year:'2025', desc:'Pasangan yang lelah dengan rutinitas tiba-tiba terbangun kembali di masa kuliah.',         style:'sunset',  h:350 },
+    { title:'Hujan Bulan Juni',         src:'Drama',    rating:'8.4', year:'2026', desc:'Surat lama yang terselip di perpustakaan tua mempertemukan dua kisah dari era berbeda.',   style:'action',  h:212 },
+    { title:'Jendela Timur',            src:'Indie',    rating:'8.0', year:'2026', desc:'Mini seri indie berlatar gang sempit dan kafe kecil yang buka hingga dini hari.',          style:'neon',    h:178 },
+    { title:'Senja di Pelabuhan',       src:'Drama',    rating:'8.3', year:'2025', desc:'Kisah sederhana para pekerja malam menghadapi perubahan kota yang begitu cepat.',          style:'sunset',  h:22  }
+  ],
+  'Olahraga': [
+    { title:'Big Match 20.00 WIB',      src:'RBTV+',    rating:'9.2', year:'Live', desc:'Laga puncak pekan ini lengkap dengan statistik langsung dan ulangan momen penting.',       style:'stadium', h:132 },
+    { title:'Top 10 Gol Pekan Ini',     src:'YouTube',  rating:'8.9', year:'HD',   desc:'Kompilasi tendangan jarak jauh dan serangan balik tercepat dari liga dunia.',              style:'stadium', h:42  },
+    { title:'Balap Malam Sirkuit',      src:'RBTV+',    rating:'8.5', year:'HD',   desc:'Aksi adu kecepatan di bawah lampu sorot sirkuit jalan raya yang menantang.',               style:'action',  h:6   },
+    { title:'Highlight Final Basket',   src:'YouTube',  rating:'8.7', year:'HD',   desc:'Kuarter penentuan penuh ketegangan dengan tembakan tiga angka di detik terakhir.',         style:'neon',    h:218 },
+    { title:'Dokumenter Sang Juara',    src:'Olahraga', rating:'8.8', year:'2026', desc:'Perjalanan latihan keras dan strategi tim hingga mengangkat trofi musim ini.',             style:'cosmic',  h:168 }
+  ]
+};
+
+let FEEDS = JSON.parse(JSON.stringify(DEFAULT_FEEDS));
+
+const SMOON_MENUS = [
+  { label:'HDMI / Live TV',     pkg:'com.softwinner.awlivetv', cls:'com.softwinner.awlivetv.MainActivity',               status:'ok', note:'Langsung terbuka' },
+  { label:'Bersihkan RAM',      pkg:'com.htc.clearmemory',     cls:'com.htc.clearmemory.MainActivity',                   status:'ok', note:'Langsung terbuka' },
+  { label:'Pengaturan SmoonOS', pkg:'com.htc.smoonos',         cls:'com.htc.smoonos.activity.MainSettingActivity',       status:'ok', note:'exported=true' },
+  { label:'Wi-Fi',              pkg:'com.htc.smoonos',         cls:'com.htc.smoonos.activity.WifiActivity',              status:'ok', note:'exported=true' },
+  { label:'Jaringan',           pkg:'com.htc.smoonos',         cls:'com.htc.smoonos.activity.NetworkActivity',           status:'ok', note:'exported=true' },
+  { label:'Kabel LAN',          pkg:'com.htc.smoonos',         cls:'com.htc.smoonos.activity.WiredActivity',             status:'ok', note:'exported=true' },
+  { label:'Bluetooth',          pkg:'com.htc.smoonos',         cls:'com.htc.smoonos.activity.BluetoothActivity',         status:'ok', note:'exported=true' },
+  { label:'Daya / Timer',       pkg:'com.htc.smoonos',         cls:'com.htc.smoonos.activity.PowerActivity',             status:'ok', note:'exported=true' },
+  { label:'File Manager',       pkg:'com.hisilicon.explorer',  cls:'com.hisilicon.explorer.activity.MainExplorerActivity', status:'ok', note:'MAIN + LAUNCHER' },
+  { label:'Update Firmware',    pkg:'com.htc.htcotaupdate',    cls:'com.activity.MainActivity',                          status:'ok', note:'MAIN + LAUNCHER' },
+  { label:'Keystone',           pkg:'com.htc.smoonos',         cls:'com.htc.smoonos.activity.MainSettingActivity',       status:'fb', note:'Terkunci -> Pengaturan' },
+  { label:'Mode Proyeksi',      pkg:'com.htc.smoonos',         cls:'com.htc.smoonos.activity.MainSettingActivity',       status:'fb', note:'Terkunci -> Pengaturan' },
+  { label:'Mode Gambar',        pkg:'com.htc.smoonos',         cls:'com.htc.smoonos.activity.MainSettingActivity',       status:'fb', note:'Terkunci -> Pengaturan' },
+  { label:'Mode Suara',         pkg:'com.htc.smoonos',         cls:'com.htc.smoonos.activity.MainSettingActivity',       status:'fb', note:'Terkunci -> Pengaturan' }
+];
+
+const LAYOUT_NAMES = ['CINEMA', 'CONSOLE', 'GALLERY'];
+
+function lsGet(k, def){ try { const v = localStorage.getItem(k); return v === null ? def : v; } catch(e){ return def; } }
+function lsSet(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+
+let curLayout = Math.min(2, Math.max(0, parseInt(lsGet('adlaunch_layout', '0'), 10) || 0));
+let curTab = curLayout;
+let curCat = 'Trending', curCard = 0, curSet = 0;
+let still = lsGet('adlaunch_still', '0') === '1';
+let noBlur = lsGet('adlaunch_noblur', '0') === '1';
+let splashEnabled = lsGet('adlaunch_splash', '1') !== '0';
+let autoOnline = lsGet('adlaunch_online', '1') !== '0';
+let tmdbKey = lsGet('adlaunch_tmdb', '');
+let installedApps = [];
+let deviceInfo = { model:'ADT-3', connected:true };
+let cycleTimer = null, toastTimer = null;
+let splashActive = false, splashTimers = [];
+let lastFocusedBeforeModal = null;
+
+function esc(str){
+  return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+}
+
+function stripTags(html){
+  return String(html || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function makePoster(style, h, idx){
+  const c = (l, d=0, s=78) => `hsl(${(h+d+360)%360} ${s}% ${l}%)`;
+  let body = '';
+  if (style === 'cosmic') {
+    body = `
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c(8,-28)}"/><stop offset="55%" stop-color="${c(22,12)}"/><stop offset="100%" stop-color="${c(42,42)}"/></linearGradient>
+        <radialGradient id="gl" cx="70%" cy="34%" r="48%"><stop offset="0%" stop-color="${c(76,36)}" stop-opacity=".9"/><stop offset="100%" stop-color="${c(18,0)}" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="640" height="360" fill="url(#bg)"/>
+      <rect width="640" height="360" fill="url(#gl)"/>
+      <circle cx="95" cy="64" r="2" fill="#fff" opacity=".9"/><circle cx="176" cy="40" r="1.4" fill="#fff" opacity=".7"/><circle cx="290" cy="88" r="2.2" fill="#fff" opacity=".8"/><circle cx="570" cy="54" r="2" fill="#fff" opacity=".85"/><circle cx="122" cy="180" r="1.4" fill="#fff" opacity=".6"/>
+      <ellipse cx="456" cy="148" rx="164" ry="30" transform="rotate(-14 456 148)" fill="none" stroke="${c(86,52)}" stroke-width="6" opacity=".62"/>
+      <circle cx="456" cy="148" r="82" fill="${c(58,28)}"/>
+      <circle cx="430" cy="122" r="68" fill="${c(18,-10)}" opacity=".38"/>
+      <path d="M0 302 Q180 264 360 306 T640 278 L640 360 L0 360 Z" fill="${c(12,-14)}" opacity=".72"/>`;
+  } else if (style === 'neon') {
+    body = `
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c(9,-32)}"/><stop offset="100%" stop-color="${c(34,36)}"/></linearGradient>
+        <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${c(72,48)}" stop-opacity=".85"/><stop offset="100%" stop-color="${c(30,0)}" stop-opacity="0"/></linearGradient>
+      </defs>
+      <rect width="640" height="360" fill="url(#bg)"/>
+      <circle cx="480" cy="116" r="108" fill="${c(68,52)}" opacity=".42"/>
+      <polygon points="360,0 440,0 590,360 280,360" fill="url(#beam)" opacity=".26"/>
+      <path fill="${c(12,-12)}" d="M0 360V212h48v-42h44v68h36v-104h66v122h32v-74h46v-58h54v136h38v-92h54v-66h74v150h44v-54h104v162z"/>
+      <rect x="148" y="160" width="9" height="12" fill="${c(82,55)}" opacity=".9"/>
+      <rect x="172" y="188" width="9" height="12" fill="${c(82,25)}" opacity=".75"/>
+      <rect x="462" y="128" width="12" height="14" fill="${c(86,40)}" opacity=".85"/>
+      <rect x="490" y="158" width="12" height="14" fill="${c(84,12)}" opacity=".7"/>
+      <rect x="292" y="182" width="10" height="12" fill="${c(80,48)}" opacity=".8"/>
+      <line x1="0" y1="308" x2="640" y2="308" stroke="${c(74,40)}" stroke-width="2" opacity=".45"/>`;
+  } else if (style === 'stadium') {
+    body = `
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${c(9,-16)}"/><stop offset="68%" stop-color="${c(24,18)}"/><stop offset="100%" stop-color="${c(16,8)}"/></linearGradient>
+        <radialGradient id="l1" cx="76%" cy="14%" r="60%"><stop offset="0%" stop-color="#fff" stop-opacity=".7"/><stop offset="100%" stop-color="${c(40,10)}" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="640" height="360" fill="url(#bg)"/>
+      <polygon points="492,34 110,360 320,360" fill="${c(82,36)}" opacity=".22"/>
+      <polygon points="492,34 345,360 628,360" fill="${c(86,12)}" opacity=".24"/>
+      <polygon points="140,46 0,360 290,360" fill="${c(76,20)}" opacity=".16"/>
+      <rect width="640" height="360" fill="url(#l1)"/>
+      <path d="M0 262 Q320 218 640 262 L640 360 L0 360 Z" fill="${c(28,-8,62)}" opacity=".88"/>
+      <ellipse cx="320" cy="306" rx="135" ry="20" fill="none" stroke="#fff" stroke-width="2" opacity=".28"/>
+      <circle cx="492" cy="34" r="11" fill="#fff"/>
+      <circle cx="140" cy="46" r="8" fill="#fff" opacity=".88"/>`;
+  } else if (style === 'action') {
+    body = `
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c(12,-24)}"/><stop offset="55%" stop-color="${c(34,12)}"/><stop offset="100%" stop-color="${c(56,42)}"/></linearGradient>
+      </defs>
+      <rect width="640" height="360" fill="url(#bg)"/>
+      <polygon points="0,360 260,120 420,360" fill="${c(20,-8)}" opacity=".72"/>
+      <polygon points="210,360 440,86 640,320 640,360" fill="${c(14,-14)}" opacity=".84"/>
+      <circle cx="516" cy="94" r="56" fill="${c(82,36)}" opacity=".82"/>
+      <path d="M0 272 L640 162" stroke="${c(84,42)}" stroke-width="3" opacity=".32"/>
+      <path d="M0 308 L640 212" stroke="#fff" stroke-width="1.5" opacity=".2"/>`;
+  } else {
+    body = `
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${c(16,-32)}"/><stop offset="58%" stop-color="${c(46,8)}"/><stop offset="100%" stop-color="${c(68,32)}"/></linearGradient>
+      </defs>
+      <rect width="640" height="360" fill="url(#bg)"/>
+      <circle cx="${442 + (idx*18)%64}" cy="134" r="98" fill="${c(86,44)}" opacity=".85"/>
+      <path fill="${c(22,-8)}" d="M0 244 L138 158 L254 226 L388 138 L528 240 L640 194 L640 360 L0 360 Z"/>
+      <path fill="${c(10,-16)}" d="M0 294 Q170 232 340 292 T640 274 L640 360 L0 360 Z"/>`;
+  }
+  const full = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice">${body}</svg>`;
+  return `url('data:image/svg+xml,${encodeURIComponent(full).replace(/'/g,'%27')}')`;
+}
+
+function getItemBg(item, idx){
+  if (item && item.img) {
+    return `url('${item.img.replace(/'/g, "%27")}'), ${makePoster(item.style || 'cosmic', item.h || 220, idx)}`;
+  }
+  return makePoster((item && item.style) || 'cosmic', (item && item.h) || 220, idx);
+}
+
+/* ===== ONLINE FEED (Auto TVMaze tanpa kunci, atau TMDB opsional) ===== */
+const POOLS = {};
+function pick5(name){
+  const a = POOLS[name].slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a.slice(0, 5);
+}
+let appFeed = false;
+function loadAppPrograms(){
+  if (!HAS_BRIDGE || !window.AndroidBridge.getAppPrograms) return;
+  let list = [];
+  try { list = JSON.parse(window.AndroidBridge.getAppPrograms()); } catch (e) {}
+  if (!list.length) return;
+  const items = list.map((x, i) => ({ title: x.title, desc: x.desc || ('Dari ' + x.app), img: x.img,
+    src: x.app, rating: '-', year: '', intent: x.intent, pkg: x.pkg, style: 'cosmic', h: (i * 67 + 210) % 360 }));
+  const sig = items.map(x => x.title).join('|');
+  if (sig === loadAppPrograms.sig) return;
+  loadAppPrograms.sig = sig;
+  appFeed = false; setPool('Trending', items); appFeed = true;
+  if (curTab < 3) { curCard = 0; showTab(curTab); }
+}
+function setPool(name, list){ if (appFeed && name === 'Trending') return; POOLS[name] = list; FEEDS[name] = pick5(name); }
+
+async function loadOnlineFeeds(){
+  if (!autoOnline) return;
+  try {
+    if (tmdbKey && tmdbKey.length >= 16) {
+      const res = await fetch(`https://api.themoviedb.org/3/trending/all/week?language=id-ID&api_key=${encodeURIComponent(tmdbKey)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const items = (data.results || []).filter(x => (x.backdrop_path || x.poster_path) && (x.title || x.name));
+        if (items.length >= 5) {
+          const mapItem = (x, i) => ({
+            title: x.title || x.name,
+            src: x.media_type === 'tv' ? 'TMDB Serial' : 'TMDB Film',
+            rating: x.vote_average ? x.vote_average.toFixed(1) : '8.0',
+            year: ((x.release_date || x.first_air_date || '2026') + '').slice(0, 4),
+            desc: x.overview || 'Tayangan populer pilihan hari ini.',
+            img: `https://image.tmdb.org/t/p/w780${x.backdrop_path || x.poster_path}`,
+            style: ['cosmic','neon','sunset','action','stadium'][i % 5],
+            h: (i * 58 + 200) % 360
+          });
+          const movies = items.filter(x => x.media_type === 'movie').map(mapItem);
+          const shows  = items.filter(x => x.media_type === 'tv').map(mapItem);
+          setPool('Trending', items.map(mapItem));
+          if (movies.length >= 3) setPool('Film', movies);
+          if (shows.length >= 3)  setPool('Drama', shows);
+          if (curTab < 3) showTab(curTab);
+          return;
+        }
+      }
+    }
+    const res = await fetch('https://api.tvmaze.com/shows?page=0');
+    if (!res.ok) return;
+    const raw = await res.json();
+    const valid = (raw || []).filter(x => x && x.name && x.image && (x.image.original || x.image.medium));
+    if (valid.length < 10) return;
+
+    const toCard = (x, i, fallbackSrc) => ({
+      title: x.name,
+      src: (x.genres && x.genres[0]) || fallbackSrc,
+      rating: (x.rating && x.rating.average) ? x.rating.average.toFixed(1) : '8.1',
+      year: (x.premiered || '2026').slice(0, 4),
+      desc: stripTags(x.summary) || 'Tayangan pilihan populer.',
+      img: (x.image.original || x.image.medium).replace(/^http:/, 'https:'),
+      style: ['cosmic','neon','sunset','action','stadium'][i % 5],
+      h: (i * 67 + 210) % 360
+    });
+
+    const sorted = valid.slice().sort((a,b) => ((b.rating&&b.rating.average)||0) - ((a.rating&&a.rating.average)||0));
+    setPool('Trending', sorted.slice(0, 60).map((x,i) => toCard(x, i, 'Populer')));
+    const dramas  = sorted.filter(x => (x.genres||[]).includes('Drama')).slice(0, 40);
+    const actions = sorted.filter(x => (x.genres||[]).some(g => g==='Action'||g==='Science-Fiction'||g==='Thriller')).slice(0, 40);
+    const sports  = sorted.filter(x => (x.genres||[]).some(g => g==='Sports'||g==='Adventure')).slice(0, 40);
+    if (actions.length >= 4) setPool('Film', actions.map((x,i) => toCard(x, i, 'Film')));
+    if (dramas.length >= 4) setPool('Drama', dramas.map((x,i) => toCard(x, i, 'Drama')));
+    if (sports.length >= 4) setPool('Olahraga', sports.map((x,i) => toCard(x, i, 'Olahraga')));
+    if (curTab < 3) showTab(curTab);
+  } catch (e) {
+    // Offline: gunakan katalog vektor bawaan
+  }
+}
+
+/* ===== SPLASH ===== */
+function clearSplashTimers(){ splashTimers.forEach(id => clearTimeout(id)); splashTimers = []; }
+function finishSplash(){
+  if (!splashActive) return;
+  splashActive = false;
+  clearSplashTimers();
+  SPLASH.classList.add('done');
+  SPLASH.setAttribute('aria-hidden','true');
+  TV.classList.remove('splash-open');
+  focusFirst();
+}
+function playSplash(){
+  clearSplashTimers();
+  splashActive = true;
+  TV.classList.add('splash-open');
+  SPLASH.classList.remove('done');
+  SPLASH.setAttribute('aria-hidden','false');
+  SPLASH.innerHTML = `
+    <div class="spOrb"></div>
+    <div class="spGrid"></div>
+    <div class="spInner">
+      <div class="spLogoWrap">
+        <svg width="136" height="136" viewBox="0 0 128 128" aria-hidden="true">
+          <defs>
+            <linearGradient id="spGradA" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="52%" stop-color="#818cf8"/>
+              <stop offset="100%" stop-color="#fbbf24"/>
+            </linearGradient>
+            <linearGradient id="spGradB" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fde68a"/>
+              <stop offset="100%" stop-color="#fb7185"/>
+            </linearGradient>
+          </defs>
+          <circle cx="64" cy="64" r="52" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="2"/>
+          <circle class="spRing" cx="64" cy="64" r="52" fill="none" stroke="url(#spGradA)" stroke-width="3.5" stroke-linecap="round" transform="rotate(-90 64 64)"/>
+          <rect class="spFrame" x="26" y="26" width="76" height="76" rx="22" fill="rgba(13,18,36,0.92)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+          <path class="spPlay" d="M54 45 L84 64 L54 83 Z" fill="url(#spGradA)"/>
+          <circle class="spDot" cx="84" cy="44" r="4.2" fill="url(#spGradB)"/>
+        </svg>
+      </div>
+      <div class="spWord"><span>Ad</span><span class="hl">Launch</span></div>
+      <div class="spTag">Smart Projector Launcher</div>
+      <div class="spBarWrap"><div class="spBarFill"></div></div>
+      <div class="spStatus" id="spStatus">Menyiapkan antarmuka...</div>
+    </div>
+    <button type="button" class="spSkip" id="spSkipBtn">Tekan OK untuk lewati</button>`;
+  const setMsg = txt => { const el = $('#spStatus'); if (el) el.textContent = txt; };
+  splashTimers.push(setTimeout(() => setMsg('Menyambungkan layanan SmoonOS...'), 780));
+  splashTimers.push(setTimeout(() => setMsg('Memuat aplikasi & rekomendasi...'), 1550));
+  splashTimers.push(setTimeout(() => setMsg('Siap ditampilkan'), 2220));
+  splashTimers.push(setTimeout(finishSplash, 2720));
+  const skip = $('#spSkipBtn');
+  if (skip) skip.onclick = e => { e.stopPropagation(); finishSplash(); };
+  SPLASH.onclick = finishSplash;
+}
+
+/* ===== TOAST & BRIDGE ===== */
+function toast(msg){
+  TOAST.textContent = msg;
+  TOAST.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => TOAST.classList.remove('show'), 2100);
+}
+
+function applyClasses(){
+  TV.className = `d${curLayout}${still?' still':''}${noBlur?' noblur':''}${splashActive?' splash-open':''}`;
+}
+
+function applySavedWallpaper(){
+  if (!HAS_BRIDGE || !window.AndroidBridge.getSavedWallpaper) return;
+  try {
+    const uri = window.AndroidBridge.getSavedWallpaper();
+    TV.style.backgroundImage = uri ? `url('${uri}')` : '';
+  } catch(e){}
+}
+
+window.onWallpaperUpdated = function(ok){
+  if (ok) { applySavedWallpaper(); toast('Wallpaper disimpan'); }
+  else toast('Gagal memuat gambar');
+};
+window.onLauncherResume = function(){ 
+function openGalModal(){
+  lastFocusedBeforeModal = document.activeElement;
+  const g = $('#galGrid');
+  const all = [];
+  Object.keys(FEEDS).forEach(k => (FEEDS[k]||[]).forEach((x,i) => all.push({x,i,k})));
+  g.innerHTML = all.slice(0,24).map(({x,i,k}) => `
+    <button class="galItem f" data-gcat="${esc(k)}" data-gidx="${i}" style="background-image:${getItemBg(x,i)}">
+      <span>${esc(x.title)}</span>
+    </button>`).join('');
+  g.querySelectorAll('.galItem').forEach(b => {
+    b.onclick = () => {
+      const item = (FEEDS[b.dataset.gcat]||[])[+b.dataset.gidx];
+      closeModals();
+      if (item) openInfoModal(item, +b.dataset.gidx);
+    };
+  });
+  $('#galModal').classList.add('open');
+  $('#galModal').setAttribute('aria-hidden','false');
+  setTimeout(() => (g.querySelector('.f') || $('#closeGalBtn')).focus(), 30);
+}
+$('#closeGalBtn').onclick = () => {
+  $('#galModal').classList.remove('open');
+  $('#galModal').setAttribute('aria-hidden','true');
+  if (lastFocusedBeforeModal && document.contains(lastFocusedBeforeModal)) lastFocusedBeforeModal.focus();
+};
+
+const _origCloseModals = closeModals;
+closeModals = function(){
+  const gm = $('#galModal');
+  if (gm) { gm.classList.remove('open'); gm.setAttribute('aria-hidden','true'); }
+  _origCloseModals();
+};
+
+function checkDefaultHomeBanner(){
+  if (!HAS_BRIDGE || !window.AndroidBridge.isDefaultHome) return;
+  try {
+    if (!window.AndroidBridge.isDefaultHome()) {
+      $('#homeBanner').classList.add('show');
+    } else {
+      $('#homeBanner').classList.remove('show');
+    }
+  } catch(e){}
+}
+$('#hbSetBtn').onclick = () => {
+  $('#homeBanner').classList.remove('show');
+  if (HAS_BRIDGE && window.AndroidBridge.requestDefaultHome) window.AndroidBridge.requestDefaultHome();
+};
+$('#hbHideBtn').onclick = () => $('#homeBanner').classList.remove('show');
+setTimeout(checkDefaultHomeBanner, 5500);
+
+refreshDeviceMeta(); tick(); if (!splashActive) loadAppPrograms(); };
+window.onHomePressed = function(){ closeModals(); if (curTab !== curLayout) showTab(curLayout); };
+window.handleAndroidBack = function(){
+  if (splashActive) { finishSplash(); return; }
+  if ($('#appsModal').classList.contains('open') || $('#infoModal').classList.contains('open')) { closeModals(); return; }
+  if (curTab === 3) showTab(curLayout);
+};
+
+function refreshDeviceMeta(){
+  if (!HAS_BRIDGE) return;
+  try {
+    deviceInfo = JSON.parse(window.AndroidBridge.getDeviceInfo() || '{}');
+    installedApps = JSON.parse(window.AndroidBridge.getInstalledApps() || '[]');
+  } catch(e){}
+}
+
+function dockIconHtml(a, size){
+  if (HAS_BRIDGE && !a.isAll) {
+    try {
+      const pkg = findInstalledPkg(a);
+      if (pkg) {
+        const uri = window.AndroidBridge.getAppIcon(pkg);
+        if (uri) return `<img src="${uri}" alt="">`;
+      }
+    } catch(e){}
+  }
+  return svg(a.icon, size);
+}
+
+function findInstalledPkg(dockApp){
+  if (!installedApps.length || !dockApp.match) return '';
+  for (const kw of dockApp.match) {
+    const hit = installedApps.find(a =>
+      a.pkg.toLowerCase().includes(kw) || a.name.toLowerCase().includes(kw)
+    );
+    if (hit) return hit.pkg;
+  }
+  return '';
+}
+
+function openDockApp(idx){
+  const a = DOCK_APPS[idx];
+  if (!a) return;
+  if (a.isAll) { openAllApps(); return; }
+  if (HAS_BRIDGE) {
+    const pkg = findInstalledPkg(a);
+    if (pkg) { window.AndroidBridge.openApp(pkg); return; }
+    toast(`${a.name} belum terpasang — cek menu Semua`);
+    openAllApps();
+    return;
+  }
+  toast(`Membuka ${a.name}`);
+}
+
+function openAllApps(){
+  lastFocusedBeforeModal = document.activeElement;
+  const grid = $('#appsAllGrid');
+  if (HAS_BRIDGE) {
+    try { installedApps = JSON.parse(window.AndroidBridge.getInstalledApps() || '[]'); } catch(e){}
+  }
+  if (!installedApps.length) {
+    grid.innerHTML = DOCK_APPS.filter(x => !x.isAll).map(a => `
+      <button class="allAppTile f" data-fake="${esc(a.name)}">
+        <span class="icBox" style="background:${a.grad}">${dockIconHtml(a,26)}</span>
+        <span>${esc(a.name)}</span>
+      </button>`).join('');
+    grid.querySelectorAll('[data-fake]').forEach(b => {
+      b.onclick = () => { closeModals(); toast(`Membuka ${b.dataset.fake}`); };
+    });
+  } else {
+    grid.innerHTML = installedApps.map(a => {
+      let iconHtml = svg('grid', 24);
+      try {
+        const uri = window.AndroidBridge.getAppIcon(a.pkg);
+        if (uri) iconHtml = `<img src="${uri}" alt="">`;
+      } catch(e){}
+      return `
+        <button class="allAppTile f" data-pkg="${esc(a.pkg)}">
+          <span class="icBox" style="background:rgba(255,255,255,.1)">${iconHtml}</span>
+          <span>${esc(a.name)}</span>
+        </button>`;
+    }).join('');
+    grid.querySelectorAll('[data-pkg]').forEach(b => {
+      b.onclick = () => { closeModals(); window.AndroidBridge.openApp(b.dataset.pkg); };
+    });
+  }
+  $('#appsModal').classList.add('open');
+  $('#appsModal').setAttribute('aria-hidden','false');
+  const first = grid.querySelector('.f') || $('#closeAppsBtn');
+  setTimeout(() => first.focus(), 30);
+}
+
+function openInfoModal(item, idx){
+  lastFocusedBeforeModal = document.activeElement;
+  $('#infoPoster').style.backgroundImage = getItemBg(item, idx);
+  $('#infoBadges').innerHTML = `
+    <span class="badge">${esc(item.src)}</span>
+    <span class="ratingTag">★ ${esc(item.rating)}</span>
+    <span class="tagGlass">${esc(item.year)}</span>`;
+  $('#infoTitle').textContent = item.title;
+  $('#infoDesc').textContent = item.desc;
+  $('#infoSearchBtn').onclick = () => {
+    closeModals();
+    if (HAS_BRIDGE) window.AndroidBridge.openSearch(item.title);
+    else toast(`Mencari: ${item.title}`);
+  };
+  $('#infoModal').classList.add('open');
+  $('#infoModal').setAttribute('aria-hidden','false');
+  setTimeout(() => $('#infoSearchBtn').focus(), 30);
+}
+
+function closeModals(){
+  $('#appsModal').classList.remove('open');
+  $('#appsModal').setAttribute('aria-hidden','true');
+  $('#infoModal').classList.remove('open');
+  $('#infoModal').setAttribute('aria-hidden','true');
+  if (lastFocusedBeforeModal && document.contains(lastFocusedBeforeModal)) {
+    lastFocusedBeforeModal.focus();
+  }
+}
+
+function openSmoon(name){
+  const item = SMOON_MENUS.find(m => m.label === name) || SMOON_MENUS[0];
+  if (HAS_BRIDGE) { window.AndroidBridge.openComponent(item.pkg, item.cls); return; }
+  toast(item.status === 'ok' ? `Buka langsung: ${item.label}` : `${item.label} -> Pengaturan SmoonOS`);
+}
+
+function cycleLayout(){
+  curLayout = (curLayout + 1) % 3;
+  lsSet('adlaunch_layout', String(curLayout));
+  showTab(curLayout);
+  toast(`Layout: ${LAYOUT_NAMES[curLayout]}`);
+}
+
+function tick(){
+  const d = new Date();
+  const tm = d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+  const dt = d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'});
+  VIEW.querySelectorAll('.clock').forEach(el => el.textContent = tm);
+  VIEW.querySelectorAll('.date').forEach(el => el.textContent = dt);
+}
+
+function focusFirst(){
+  const first = VIEW.querySelector('.f');
+  if (first) first.focus();
+}
+
+function syncCard(idx){
+  const list = FEEDS[curCat];
+  curCard = ((idx % list.length) + list.length) % list.length;
+  const item = list[curCard];
+  const bg = getItemBg(item, curCard);
+  AMB.style.backgroundImage = bg;
+
+  if (curTab === 0) {
+    $('#cBadge').textContent = item.src;
+    $('#cRating').textContent = '★ ' + item.rating;
+    $('#cYear').textContent = item.year;
+    $('#cTitle').textContent = item.title;
+    $('#cDesc').textContent = item.desc;
+    VIEW.querySelectorAll('[data-card]').forEach((el,i) => {
+      const sel = i === curCard;
+      el.classList.toggle('sel', sel);
+      const bar = el.querySelector('.progTrack i');
+      if (bar && sel) { bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = ''; }
+    });
+  } else if (curTab === 1) {
+    $('#oSpot').style.backgroundImage = bg;
+    $('#oBadge').textContent = item.src;
+    $('#oRating').textContent = '★ ' + item.rating;
+    $('#oTitle').textContent = item.title;
+    $('#oDesc').textContent = item.desc;
+    VIEW.querySelectorAll('[data-card]').forEach((el,i) => el.classList.toggle('sel', i === curCard));
+  } else if (curTab === 2) {
+    $('#gPoster').style.backgroundImage = bg;
+    $('#gBadge').textContent = item.src;
+    $('#gRating').textContent = '★ ' + item.rating;
+    $('#gYear').textContent = item.year;
+    $('#gTitle').textContent = item.title;
+    $('#gDesc').textContent = item.desc;
+    VIEW.querySelectorAll('[data-card]').forEach((el,i) => el.classList.toggle('sel', i === curCard));
+  }
+}
+
+/* ============ LAYOUT 1: CINEMA ============ */
+function renderCinema(){
+  const list = FEEDS[curCat];
+  VIEW.style.gridTemplateColumns = 'minmax(0,1fr)';
+  VIEW.style.gridTemplateRows = '42px minmax(0,1fr) 128px 78px';
+  VIEW.style.gap = '8px';
+  VIEW.innerHTML = `
+    <div class="cTop">
+      <div class="cPills glass" role="tablist">
+        ${Object.keys(FEEDS).map(k=>`<button class="f" role="tab" aria-selected="${k===curCat}" data-cat="${k}">${k}</button>`).join('')}
+      </div>
+      <div class="cRight">
+        <div class="cClock"><div class="clock"></div><div class="date"></div></div>
+        <button class="tool glass f" data-act="cycleLayout" aria-label="Ganti Layout">${svg('layout',18)}</button>
+        <button class="tool glass f" data-act="search" aria-label="Cari">${svg('search',18)}</button>
+        <button class="tool glass f" data-smoon="HDMI / Live TV" aria-label="HDMI">${svg('hdmi',18)}</button>
+        <button class="tool glass f" data-smoon="Bersihkan RAM" aria-label="RAM">${svg('ram',18)}</button>
+        <button class="tool glass f" data-act="openGal" aria-label="Galeri">${svg('grid',18)}</button>
+        <button class="tool glass f" data-tab-go="3" aria-label="Pengaturan">${svg('settings',18)}</button>
+      </div>
+    </div>
+
+    <div class="cHero">
+      <div class="metaRow">
+        <span class="badge" id="cBadge"></span>
+        <span class="ratingTag" id="cRating"></span>
+        <span class="tagGlass" id="cYear"></span>
+      </div>
+      <h1 class="cTitle" id="cTitle"></h1>
+      <div class="cDesc" id="cDesc"></div>
+      <div class="cActions">
+        <button class="btnPrimary f" data-act="play">${svg('playFill',16,true)}<span>Putar</span></button>
+        <button class="btnGhost f" data-act="info">${svg('info',18)}<span>Info</span></button>
+      </div>
+    </div>
+
+    <div class="cDeck">
+      ${list.map((c,i)=>`
+        <button class="cCard f ${i===curCard?'sel':''}" data-card="${i}" style="background-image:${getItemBg(c,i)}">
+          <div class="cardTop">
+            <span class="ratingTag">★ ${esc(c.rating)}</span>
+            <span class="tagGlass" style="padding:2px 8px;font-size:10px">${esc(c.year)}</span>
+          </div>
+          <div class="cardBot">
+            <div class="cardT">${esc(c.title)}</div>
+            <div class="cardS">${esc(c.src)}</div>
+          </div>
+          <span class="progTrack"><i></i></span>
+        </button>`).join('')}
+    </div>
+
+    <div class="cDock glass">
+      ${DOCK_APPS.map((a,i)=>`
+        <button class="cApp f" data-app="${i}">
+          <span class="icBox" style="background:${a.grad}">${dockIconHtml(a,23)}</span>
+          <span class="appLabel">${esc(a.name)}</span>
+        </button>`).join('')}
+    </div>`;
+  syncCard(curCard);
+}
+
+/* ============ LAYOUT 2: CONSOLE ============ */
+function renderConsole(){
+  const list = FEEDS[curCat].slice(0, 3);
+  const active = FEEDS[curCat][curCard] || list[0];
+  const onlineDot = deviceInfo.connected !== false ? 'dotOk' : 'dotOff';
+  VIEW.style.gridTemplateColumns = '76px minmax(0,1fr)';
+  VIEW.style.gridTemplateRows = '222px minmax(0,1fr)';
+  VIEW.style.gap = '18px';
+  VIEW.innerHTML = `
+    <nav class="oRail glass">
+      <div class="brandMark">A</div>
+      <div class="railMid">
+        <button class="tool glass f" data-act="cycleLayout" aria-label="Ganti Layout">${svg('layout',18)}</button>
+        <button class="tool glass f" data-act="search" aria-label="Cari">${svg('search',18)}</button>
+        <button class="tool glass f" data-smoon="File Manager" aria-label="File">${svg('folder',18)}</button>
+        <button class="tool glass f" data-smoon="Bersihkan RAM" aria-label="RAM">${svg('ram',18)}</button>
+        <button class="tool glass f" data-act="openGal" aria-label="Galeri">${svg('grid',18)}</button>
+        <button class="tool glass f" data-tab-go="3" aria-label="Pengaturan">${svg('settings',18)}</button>
+      </div>
+      <div class="railFoot"><span class="${onlineDot}"></span>Wi-Fi</div>
+    </nav>
+
+    <div class="oTop">
+      <button class="oSpot f" id="oSpot" data-act="play" style="background-image:${getItemBg(active,curCard)}">
+        <div class="metaRow">
+          <span class="badge" id="oBadge">${esc(active.src)}</span>
+          <span class="ratingTag" id="oRating">★ ${esc(active.rating)}</span>
+        </div>
+        <div class="oSpotTitle" id="oTitle">${esc(active.title)}</div>
+        <div class="oSpotMeta" id="oDesc">${esc(active.desc)}</div>
+      </button>
+
+      <div class="oClockCard glass">
+        <div>
+          <div class="clock"></div>
+          <div class="date"></div>
+        </div>
+        <div class="oStatusRow">
+          <span class="tagGlass"><span class="${onlineDot}"></span>${esc(deviceInfo.model || 'ADT-3')}</span>
+          <span class="tagGlass">CONSOLE</span>
+        </div>
+      </div>
+
+      <div class="oQuick">
+        <button class="qTile f" data-smoon="HDMI / Live TV">
+          <span class="qIcon">${svg('hdmi',18)}</span>
+          <div><b>HDMI Input</b><small>Buka langsung</small></div>
+        </button>
+        <button class="qTile f" data-smoon="Pengaturan SmoonOS">
+          <span class="qIcon">${svg('settings',18)}</span>
+          <div><b>SmoonOS</b><small>Keystone &amp; Fokus</small></div>
+        </button>
+        <button class="qTile f" data-smoon="Wi-Fi">
+          <span class="qIcon">${svg('wifi',18)}</span>
+          <div><b>Wi-Fi</b><small>Pengaturan jaringan</small></div>
+        </button>
+        <button class="qTile f" data-smoon="Bluetooth">
+          <span class="qIcon">${svg('bt',18)}</span>
+          <div><b>Bluetooth</b><small>Speaker &amp; audio</small></div>
+        </button>
+      </div>
+    </div>
+
+    <div class="oBottom">
+      <div class="secCol">
+        <div class="secHead"><span>Aplikasi Proyektor</span><span>${installedApps.length ? installedApps.length + ' Terpasang' : '8 Pintasan'}</span></div>
+        <div class="oApps">
+          ${DOCK_APPS.map((a,i)=>`
+            <button class="oApp glass f" data-app="${i}">
+              <span class="icBox" style="background:${a.grad}">${dockIconHtml(a,26)}</span>
+              <div style="text-align:center;width:100%">
+                <div class="appLabel" style="font-size:13.5px">${esc(a.name)}</div>
+                <div class="oAppCat">${esc(a.cat)}</div>
+              </div>
+            </button>`).join('')}
+        </div>
+      </div>
+
+      <div class="secCol">
+        <div class="secHead">
+          <span>Rekomendasi ${esc(curCat)}</span>
+          <button class="catBtn f" data-act="nextCat">Ganti Kategori &rsaquo;</button>
+        </div>
+        <div class="oFeed">
+          ${list.map((c,i)=>`
+            <button class="fRow glass f ${i===curCard?'sel':''}" data-card="${i}">
+              <div class="fThumb" style="background-image:${getItemBg(c,i)}"></div>
+              <div class="fMetaBox">
+                <span class="fSrc">${esc(c.src)} · ★ ${esc(c.rating)}</span>
+                <div class="fTitle">${esc(c.title)}</div>
+                <div class="fSub">${esc(c.desc)}</div>
+              </div>
+            </button>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  AMB.style.backgroundImage = getItemBg(active, curCard);
+}
+
+/* ============ LAYOUT 3: GALLERY ============ */
+function renderGallery(){
+  const list = FEEDS[curCat];
+  const active = list[curCard] || list[0];
+  VIEW.style.gridTemplateColumns = 'minmax(0,1fr)';
+  VIEW.style.gridTemplateRows = '62px minmax(0,1fr)';
+  VIEW.style.gap = '18px';
+  VIEW.innerHTML = `
+    <div class="gRibbon glass">
+      ${DOCK_APPS.map((a,i)=>`
+        <button class="ribApp f" data-app="${i}">
+          <span class="icBox" style="background:${a.grad}">${svg(a.icon,16)}</span>
+          <span class="nm">${esc(a.name)}</span>
+        </button>`).join('')}
+    </div>
+
+    <div class="gSplit">
+      <div class="gLeft">
+        <div class="gMast">
+          <span>ADLAUNCH · GALLERY</span>
+          <span>${esc(curCat)}</span>
+        </div>
+
+        <div class="gClock">
+          <div class="clock"></div>
+          <div class="date"></div>
+        </div>
+
+        <div class="idxList">
+          ${list.map((c,i)=>`
+            <button class="idxItem f ${i===curCard?'sel':''}" data-card="${i}">
+              <span class="idxNum">0${i+1}</span>
+              <span class="idxThumb" style="background-image:${getItemBg(c,i)}"></span>
+              <span class="idxText"><b>${esc(c.title)}</b><small>${esc(c.src)} · ★ ${esc(c.rating)}</small></span>
+            </button>`).join('')}
+        </div>
+
+        <div class="gUtils">
+          <button class="uBtn f" data-act="cycleLayout">${svg('layout',14)}<span>Layout</span></button>
+          <button class="uBtn f" data-smoon="HDMI / Live TV">${svg('hdmi',14)}<span>HDMI</span></button>
+          <button class="uBtn f" data-smoon="Bersihkan RAM">${svg('ram',14)}<span>RAM</span></button>
+          <button class="uBtn f" data-tab-go="3">${svg('settings',14)}<span>Set</span></button>
+        </div>
+      </div>
+
+      <div class="gPoster" id="gPoster" style="background-image:${getItemBg(active,curCard)}">
+        <div class="gPosterTop">
+          <div class="metaRow">
+            <span class="badge" id="gBadge">${esc(active.src)}</span>
+            <span class="ratingTag" id="gRating">★ ${esc(active.rating)}</span>
+            <span class="tagGlass" id="gYear">${esc(active.year)}</span>
+          </div>
+          <button class="tool glass f" data-act="nextCat" aria-label="Ganti kategori">${svg('search',18)}</button>
+        </div>
+        <div class="gPosterBot">
+          <h1 class="gPosterTitle" id="gTitle">${esc(active.title)}</h1>
+          <div class="gPosterDesc" id="gDesc">${esc(active.desc)}</div>
+          <div class="cActions">
+            <button class="btnPrimary f" data-act="play">${svg('playFill',16,true)}<span>Putar</span></button>
+            <button class="btnGhost f" data-act="info">${svg('info',18)}<span>Info</span></button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  AMB.style.backgroundImage = getItemBg(active, curCard);
+}
+
+/* ============ PENGATURAN ============ */
+function renderSettingsPanel(idx){
+  curSet = idx;
+  VIEW.querySelectorAll('[data-set]').forEach(b => b.classList.toggle('active', +b.dataset.set === idx));
+  const p = $('#setPanel');
+  if (!p) return;
+
+  if (idx === 0) {
+    p.innerHTML = `
+      <div>
+        <h2>Pilih Layout Beranda</h2>
+        <div class="setSub">Tersimpan otomatis di proyektor. Pilih salah satu dari 3 tata letak berbeda:</div>
+      </div>
+      <div class="layoutGrid">
+        <button class="lCard f ${curLayout===0?'active':''}" data-pick-l="0">
+          <div class="lWire" style="grid-template-rows:14px 1fr 22px 18px">
+            <div class="wBlock" style="width:45%"></div>
+            <div class="wAcc" style="width:60%"></div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px"><div class="wBlock"></div><div class="wBlock"></div><div class="wBlock"></div><div class="wBlock"></div></div>
+            <div class="wBlock"></div>
+          </div>
+          <b>1 · CINEMA</b>
+          <small>Dock bawah + 5 kartu melebar</small>
+        </button>
+
+        <button class="lCard f ${curLayout===1?'active':''}" data-pick-l="1">
+          <div class="lWire" style="grid-template-columns:16px 1fr">
+            <div class="wAcc"></div>
+            <div style="display:grid;grid-template-rows:32px 1fr;gap:5px">
+              <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:4px"><div class="wBlock"></div><div class="wBlock"></div></div>
+              <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:4px"><div class="wBlock"></div><div class="wBlock"></div></div>
+            </div>
+          </div>
+          <b>2 · CONSOLE</b>
+          <small>Sidebar kiri + grid 4×2 app</small>
+        </button>
+
+        <button class="lCard f ${curLayout===2?'active':''}" data-pick-l="2">
+          <div class="lWire" style="grid-template-rows:16px 1fr">
+            <div class="wBlock"></div>
+            <div style="display:grid;grid-template-columns:42% 1fr;gap:5px">
+              <div style="display:grid;gap:4px"><div class="wBlock"></div><div class="wBlock"></div><div class="wBlock"></div></div>
+              <div class="wAcc"></div>
+            </div>
+          </div>
+          <b>3 · GALLERY</b>
+          <small>Pita atas + indeks &amp; poster besar</small>
+        </button>
+      </div>
+      <button class="btnPrimary f" style="width:max-content" id="applyHomeBtn"><span>Buka Beranda (${LAYOUT_NAMES[curLayout]})</span></button>`;
+    p.querySelectorAll('[data-pick-l]').forEach(b => {
+      b.onclick = () => {
+        curLayout = +b.dataset.pickL;
+        lsSet('adlaunch_layout', String(curLayout));
+        applyClasses();
+        renderSettingsPanel(0);
+        toast(`Layout aktif: ${LAYOUT_NAMES[curLayout]}`);
+      };
+    });
+    $('#applyHomeBtn').onclick = () => showTab(curLayout);
+  } else if (idx === 1) {
+    p.innerHTML = `
+      <div>
+        <h2>Pemetaan SmoonOS (${esc(deviceInfo.model || 'ADT-3')})</h2>
+        <div class="setSub">Hijau = langsung terbuka · Kuning = terkunci sistem, otomatis diarahkan ke Pengaturan SmoonOS.</div>
+      </div>
+      <div class="smoonGrid">
+        ${SMOON_MENUS.map((m,i)=>`
+          <button class="sCard f" data-smoon-idx="${i}">
+            <div class="sTop">
+              <b>${esc(m.label)}</b>
+              <span class="stPill ${m.status}">${m.status==='ok'?'Langsung':'Via Pengaturan'}</span>
+            </div>
+            <small>${esc(m.pkg)} · ${esc(m.note)}</small>
+          </button>`).join('')}
+      </div>
+      <button class="setBtn f" id="openSysBtn"><span>Buka Pengaturan Android Bawaan</span><span>&rsaquo;</span></button>`;
+    p.querySelectorAll('[data-smoon-idx]').forEach(b => {
+      b.onclick = () => openSmoon(SMOON_MENUS[+b.dataset.smoonIdx].label);
+    });
+    $('#openSysBtn').onclick = () => {
+      if (HAS_BRIDGE) window.AndroidBridge.openAndroidSettings();
+      else toast('Pengaturan Android');
+    };
+  } else {
+    p.innerHTML = `
+      <h2>Tampilan, Splash &amp; Feed Online</h2>
+      <button class="setBtn f" id="wpPick"><span>Pilih Wallpaper dari Proyektor</span><span>Buka</span></button>
+      <button class="setBtn f" id="wpReset"><span>Reset Wallpaper Bawaan</span><span>Reset</span></button>
+      <button class="setBtn f ${splashEnabled?'active':''}" id="tglSplash"><span>Intro Splash Saat Pertama Buka</span><span>${splashEnabled?'Aktif':'Mati'}</span></button>
+      <button class="setBtn f" onclick="openCal()"><span>Atur Ukuran &amp; Posisi Layar</span><span>Buka</span></button>
+      <button class="setBtn f" id="replaySplash"><span>Putar Ulang Intro Splash</span><span>Putar</span></button>
+      <button class="setBtn f ${autoOnline?'active':''}" id="tglOnline"><span>Preview Ramai Otomatis (Online)</span><span>${autoOnline?'Aktif':'Mati'}</span></button>
+      <button class="setBtn f ${noBlur?'active':''}" id="tglBlur"><span>Mode Ringan (Matikan Blur)</span><span>${noBlur?'Aktif':'Mati'}</span></button>
+      <button class="setBtn f ${still?'active':''}" id="tglStill"><span>Matikan Auto-Slide &amp; Animasi</span><span>${still?'Aktif':'Mati'}</span></button>
+      <div class="setSub" style="margin-top:4px">Opsional — Kunci API TMDB untuk poster film lebih lengkap (kosongkan untuk mode otomatis tanpa kunci):</div>
+      <div class="fieldRow">
+        <input class="txtIn f" id="tmdbIn" placeholder="Tempel TMDB API Key (opsional)" value="${esc(tmdbKey)}">
+        <button class="btnGhost f" id="tmdbSave"><span>Simpan</span></button>
+      </div>`;
+    $('#wpPick').onclick = () => {
+      if (HAS_BRIDGE) window.AndroidBridge.pickWallpaper();
+      else toast('Fitur pilih wallpaper tersedia di APK');
+    };
+    $('#wpReset').onclick = () => {
+      if (HAS_BRIDGE) window.AndroidBridge.clearSavedWallpaper();
+      TV.style.backgroundImage = '';
+      toast('Wallpaper direset');
+    };
+    $('#tglSplash').onclick = () => {
+      splashEnabled = !splashEnabled;
+      lsSet('adlaunch_splash', splashEnabled ? '1' : '0');
+      renderSettingsPanel(2);
+      toast(splashEnabled ? 'Intro splash aktif' : 'Intro splash dimatikan');
+    };
+    $('#replaySplash').onclick = () => playSplash();
+    $('#tglOnline').onclick = () => {
+      autoOnline = !autoOnline;
+      lsSet('adlaunch_online', autoOnline ? '1' : '0');
+      if (autoOnline) loadOnlineFeeds();
+      else FEEDS = JSON.parse(JSON.stringify(DEFAULT_FEEDS));
+      renderSettingsPanel(2);
+      toast(autoOnline ? 'Feed online aktif' : 'Feed offline bawaan');
+    };
+    $('#tglBlur').onclick = () => {
+      noBlur = !noBlur;
+      lsSet('adlaunch_noblur', noBlur ? '1' : '0');
+      applyClasses();
+      renderSettingsPanel(2);
+    };
+    $('#tglStill').onclick = () => {
+      still = !still;
+      lsSet('adlaunch_still', still ? '1' : '0');
+      applyClasses();
+      renderSettingsPanel(2);
+    };
+    $('#tmdbSave').onclick = () => {
+      tmdbKey = ($('#tmdbIn').value || '').trim();
+      lsSet('adlaunch_tmdb', tmdbKey);
+      toast('Kunci TMDB disimpan, memuat ulang feed...');
+      loadOnlineFeeds();
+    };
+  }
+}
+
+function renderSettings(){
+  VIEW.style.gridTemplateColumns = '270px minmax(0,1fr)';
+  VIEW.style.gridTemplateRows = 'minmax(0,1fr)';
+  VIEW.style.gap = '18px';
+  VIEW.innerHTML = `
+    <div class="setWrap" style="grid-column:1/-1">
+      <div class="glass setNav">
+        <h2>Pengaturan</h2>
+        <button class="setBtn f" data-set="0"><span>Layout Beranda (3)</span><span>&rsaquo;</span></button>
+        <button class="setBtn f" data-set="1"><span>Menu SmoonOS</span><span>&rsaquo;</span></button>
+        <button class="setBtn f" data-set="2"><span>Wallpaper &amp; Splash</span><span>&rsaquo;</span></button>
+        <button class="setBtn f" data-tab-go="${curLayout}"><span>Kembali ke Beranda</span><span>&#8617;</span></button>
+      </div>
+      <div class="glass setPanel" id="setPanel"></div>
+    </div>`;
+  renderSettingsPanel(curSet);
+}
+
+function showTab(n){
+  curTab = n;
+  if (n < 3) { curLayout = n; lsSet('adlaunch_layout', String(curLayout)); }
+  applyClasses();
+  clearInterval(cycleTimer);
+
+  if (n === 0) renderCinema();
+  else if (n === 1) renderConsole();
+  else if (n === 2) renderGallery();
+  else renderSettings();
+
+  bindEvents();
+  tick();
+}
+
+function bindEvents(){
+  VIEW.querySelectorAll('[data-tab-go]').forEach(b => b.onclick = () => showTab(+b.dataset.tabGo));
+  VIEW.querySelectorAll('[data-cat]').forEach(b => {
+    b.onclick = () => { curCat = b.dataset.cat; curCard = 0; showTab(curTab); };
+  });
+  VIEW.querySelectorAll('[data-card]').forEach(b => {
+    const i = +b.dataset.card;
+    b.onfocus = () => syncCard(i);
+    b.onclick = () => { syncCard(i); openInfoModal(FEEDS[curCat][i], i); };
+  });
+  VIEW.querySelectorAll('[data-app]').forEach(b => b.onclick = () => openDockApp(+b.dataset.app));
+  VIEW.querySelectorAll('[data-smoon]').forEach(b => b.onclick = () => openSmoon(b.dataset.smoon));
+  VIEW.querySelectorAll('[data-set]').forEach(b => b.onclick = () => renderSettingsPanel(+b.dataset.set));
+  VIEW.querySelectorAll('[data-act]').forEach(b => {
+    b.onclick = () => {
+      const act = b.dataset.act, item = FEEDS[curCat][curCard];
+      if (act === 'play' && item.intent !== undefined) {
+        window.AndroidBridge.openProgram(item.intent, item.pkg);
+      } else if (act === 'play') {
+        if (HAS_BRIDGE) window.AndroidBridge.openSearch(item.title);
+        else toast(`Memutar / mencari: ${item.title}`);
+      } else if (act === 'info') openInfoModal(item, curCard);
+      else if (act === 'search') {
+        if (HAS_BRIDGE) window.AndroidBridge.openSearch('');
+        else toast('Membuka pencarian');
+      } else if (act === 'openGal') openGalModal();
+      else if (act === 'cycleLayout') cycleLayout();
+      else if (act === 'nextCat') {
+        const cats = Object.keys(FEEDS);
+        curCat = cats[(cats.indexOf(curCat) + 1) % cats.length];
+        curCard = 0;
+        showTab(curTab);
+      }
+    };
+  });
+}
+
+/* Spatial D-Pad Remote Navigation */
+document.addEventListener('keydown', e => {
+  const k = e.key, kc = e.keyCode;
+  if (splashActive) {
+    if (k === 'Enter' || k === ' ' || k === 'Escape' || k === 'Backspace' || kc === 13 || kc === 23 || kc === 4) {
+      e.preventDefault();
+      finishSplash();
+    }
+    return;
+  }
+  if (k === 'Escape' || k === 'Backspace' || kc === 4) {
+    if ($('#appsModal').classList.contains('open') || $('#infoModal').classList.contains('open')) {
+      e.preventDefault(); closeModals(); return;
+    }
+    if (curTab === 3) { e.preventDefault(); showTab(curLayout); return; }
+  }
+
+  let dir = null;
+  if (k === 'ArrowLeft' || kc === 37 || kc === 21) dir = [-1, 0];
+  else if (k === 'ArrowRight' || kc === 39 || kc === 22) dir = [1, 0];
+  else if (k === 'ArrowUp' || kc === 38 || kc === 19) dir = [0, -1];
+  else if (k === 'ArrowDown' || kc === 40 || kc === 20) dir = [0, 1];
+  if (!dir) return;
+
+  const scope = $('#appsModal').classList.contains('open') ? $('#appsModal')
+              : $('#infoModal').classList.contains('open') ? $('#infoModal')
+              : VIEW;
+
+  const items = [...scope.querySelectorAll('.f')].filter(el => el.offsetParent !== null);
+  if (!items.length) return;
+  const cur = document.activeElement;
+  if (!scope.contains(cur)) { e.preventDefault(); items[0].focus(); return; }
+  const r = cur.getBoundingClientRect();
+  const cx = r.left + r.width/2, cy = r.top + r.height/2;
+  let best = null, bestScore = Infinity;
+  for (const el of items) {
+    if (el === cur) continue;
+    const b = el.getBoundingClientRect();
+    const dx = (b.left + b.width/2) - cx;
+    const dy = (b.top + b.height/2) - cy;
+    const dot = dx*dir[0] + dy*dir[1];
+    if (dot <= 2) continue;
+    const perp = Math.abs(dir[0] ? dy : dx);
+    const score = dot + perp * 1.4;
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (best) { e.preventDefault(); best.focus(); }
+});
+
+$('#closeAppsBtn').onclick = closeModals;
+$('#closeInfoBtn').onclick = closeModals;
+$('#infoClose2Btn').onclick = closeModals;
+
+const CAL = {z:100, x:0, y:0};
+try { Object.assign(CAL, JSON.parse(localStorage.getItem('adlaunch_cal6') || '{}')); } catch (e) {}
+function fitTV(){
+  // Pakai ukuran layar yang terlihat (innerWidth), bukan ukuran halaman
+  const w = window.innerWidth, h = window.innerHeight;
+  if (!w || !h) return;
+  const st = $('#stage');
+  st.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px;display:block;overflow:hidden`;
+  const k = Math.min(w / 1280, h / 720);
+  const dw = w / k, dh = h / k, z = k * CAL.z / 100;
+  TV.style.position = 'absolute';
+  TV.style.left = TV.style.top = '0';
+  TV.style.width = `${Math.round(dw)}px`;
+  TV.style.height = `${Math.round(dh)}px`;
+  TV.style.transformOrigin = '0 0';
+  const t = `translate(${(w - dw * z) / 2 + CAL.x}px,${(h - dh * z) / 2 + CAL.y}px) scale(${z})`;
+  TV.style.transform = "none"; TV.style.width = "100vw"; TV.style.height = "100vh";
+}
+window.addEventListener('resize', fitTV);
+window.addEventListener('load', fitTV);
+if (window.ResizeObserver) new ResizeObserver(fitTV).observe($('#stage'));
+setInterval(fitTV, 1000);  // cadangan: WebView proyektor kadang telat melapor ukuran
+fitTV();
+
+// Ganti preview tiap 6 detik; setelah judul terakhir, ambil 5 judul baru
+setInterval(() => {
+  if (splashActive || curTab > 2 || $('#appsModal').classList.contains('open') || $('#infoModal').classList.contains('open')) return;
+  const n = curTab === 1 ? Math.min(3, FEEDS[curCat].length) : FEEDS[curCat].length;
+  if (curCard + 1 >= n && POOLS[curCat]) {
+    const idx = [...VIEW.querySelectorAll('.f')].indexOf(document.activeElement);
+    FEEDS[curCat] = pick5(curCat);
+    curCard = 0;
+    showTab(curTab);
+    const el = VIEW.querySelectorAll('.f')[idx];
+    if (el && !el.matches('[data-card]')) el.focus();
+  } else syncCard((curCard + 1) % n);
+}, 6000);
+
+refreshDeviceMeta();
+applySavedWallpaper();
+setInterval(tick, 10000);
+showTab(curLayout);
+loadOnlineFeeds();
+loadAppPrograms();
+
+const shouldSplash = HAS_BRIDGE
+  ? (splashEnabled && window.AndroidBridge.shouldShowSplash())
+  : splashEnabled;
+if (shouldSplash) {
+  // Tutup layar dulu, mulai animasi setelah WebView benar-benar tergambar
+  SPLASH.classList.remove('done');
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(playSplash, 300)));
+}
+else focusFirst();
+
+/* ===== KALIBRASI LAYAR ===== */
+let calBox = null, calMove = false;
+function calText(){
+  const v = VIEW.getBoundingClientRect();
+  calBox.innerHTML = `<b style="color:#ffd21f">ATUR LAYAR (v6)</b><br>
+    Mode: <b>${calMove ? 'GESER (panah)' : 'UKURAN (atas/bawah)'}</b><br>
+    OK = ganti mode &nbsp;•&nbsp; Kembali = simpan<br>
+    Ukuran ${CAL.z}% &nbsp; X ${CAL.x} &nbsp; Y ${CAL.y}<br>
+    <small>layar ${window.innerWidth}×${window.innerHeight} · stage ${$('#stage').clientWidth}×${$('#stage').clientHeight} · dpr ${window.devicePixelRatio}<br>
+    isi ${Math.round(v.left)},${Math.round(v.top)} – ${Math.round(v.right)},${Math.round(v.bottom)}</small>`;
+}
+function openCal(){
+  if (calBox) return;
+  calMove = false;
+  calBox = document.createElement('div');
+  calBox.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:999;background:#000e;border:3px solid #ffd21f;border-radius:12px;padding:12px 16px;font-size:14px;line-height:1.6;text-align:center;width:max-content;max-width:80vw';
+  document.body.appendChild(calBox);
+  calText();
+}
+function closeCal(){
+  lsSet('adlaunch_cal6', JSON.stringify(CAL));
+  calBox.remove(); calBox = null; focusFirst();
+}
+window.addEventListener('keydown', e => {
+  if (!calBox) return;
+  e.preventDefault(); e.stopPropagation();
+  const k = e.key;
+  if (k === 'Enter') calMove = !calMove;
+  else if (k === 'Escape' || k === 'Backspace') return closeCal();
+  else if (k === 'ArrowUp') { if (calMove) CAL.y -= 8; else CAL.z = Math.min(200, CAL.z + 2); }
+  else if (k === 'ArrowDown') { if (calMove) CAL.y += 8; else CAL.z = Math.max(30, CAL.z - 2); }
+  else if (k === 'ArrowLeft' && calMove) CAL.x -= 8;
+  else if (k === 'ArrowRight' && calMove) CAL.x += 8;
+  fitTV(); calText();
+}, true);
+const backBefore = window.handleAndroidBack;
+window.handleAndroidBack = () => calBox ? closeCal() : backBefore && backBefore();
+</script>
+</body>
+</html>
